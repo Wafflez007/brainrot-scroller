@@ -1,91 +1,117 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 
-const FaceTracker = ({ onSmileChange }) => {
+const FaceTracker = ({ onSmileChange, onError, isSmiling = false }) => {
   const videoRef = useRef(null);
-  const [isReady, setIsReady] = useState(false);
+  const onSmileRef = useRef(onSmileChange);
+  const onErrorRef = useRef(onError);
+  const [status, setStatus] = useState('LOADING VISION...');
 
   useEffect(() => {
-    let faceLandmarker;
-    let animationFrameId;
+    onSmileRef.current = onSmileChange;
+    onErrorRef.current = onError;
+  }, [onSmileChange, onError]);
 
-    const setupFaceLandmarker = async () => {
-      // 1. Load the Vision Module
-      const filesetResolver = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
-      );
-
-      // 2. Configure the Face Tracker
-      faceLandmarker = await FaceLandmarker.createFromOptions(filesetResolver, {
-        baseOptions: {
-          modelAssetPath: `https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
-          delegate: "GPU" // Use the graphics card for speed [cite: 21]
-        },
-        outputFaceBlendshapes: true, // Crucial: This gives us "Smile" data [cite: 60]
-        runningMode: "VIDEO",
-        numFaces: 1
-      });
-
-      startWebcam();
-    };
-
-    const startWebcam = () => {
-      navigator.mediaDevices.getUserMedia({ video: true }).then((stream) => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.addEventListener("loadeddata", predictWebcam);
-          setIsReady(true);
-        }
-      });
-    };
+  useEffect(() => {
+    let cancelled = false;
+    let faceLandmarker = null;
+    let animationFrameId = null;
+    let mediaStream = null;
 
     const predictWebcam = () => {
-      if (!faceLandmarker || !videoRef.current) return;
+      if (cancelled || !faceLandmarker || !videoRef.current) return;
 
-      let startTimeMs = performance.now();
-      
-      // 3. Detect Face
-      const results = faceLandmarker.detectForVideo(videoRef.current, startTimeMs);
-
-      // 4. Analyze Smile
-      if (results.faceBlendshapes && results.faceBlendshapes.length > 0) {
-        const shapes = results.faceBlendshapes[0].categories;
-        
-        // Extract Smile Values (0.0 to 1.0)
-        const smileLeft = shapes.find(s => s.categoryName === 'mouthSmileLeft')?.score || 0;
-        const smileRight = shapes.find(s => s.categoryName === 'mouthSmileRight')?.score || 0;
-        
-        // Average the two sides
-        const smileFactor = (smileLeft + smileRight) / 2;
-        
-        // Threshold: If > 0.4, count as smiling
-        const isSmiling = smileFactor > 0.4;
-        
-        // Send data back to App parent
-        onSmileChange(isSmiling);
+      const video = videoRef.current;
+      if (video.readyState >= 2) {
+        try {
+          const results = faceLandmarker.detectForVideo(video, performance.now());
+          if (results.faceBlendshapes && results.faceBlendshapes.length > 0) {
+            const shapes = results.faceBlendshapes[0].categories;
+            const smileLeft = shapes.find((s) => s.categoryName === 'mouthSmileLeft')?.score || 0;
+            const smileRight = shapes.find((s) => s.categoryName === 'mouthSmileRight')?.score || 0;
+            const smileFactor = (smileLeft + smileRight) / 2;
+            onSmileRef.current?.(smileFactor > 0.4);
+          } else {
+            onSmileRef.current?.(false);
+          }
+        } catch {
+          // Skip transient frame errors cleanly
+        }
       }
 
       animationFrameId = window.requestAnimationFrame(predictWebcam);
     };
 
-    setupFaceLandmarker();
+    const setup = async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error('WEBCAM API UNAVAILABLE');
+        }
+
+        const filesetResolver = await FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm'
+        );
+        if (cancelled) return;
+
+        faceLandmarker = await FaceLandmarker.createFromOptions(filesetResolver, {
+          baseOptions: {
+            modelAssetPath:
+              'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+            delegate: 'GPU',
+          },
+          outputFaceBlendshapes: true,
+          runningMode: 'VIDEO',
+          numFaces: 1,
+        });
+        if (cancelled) {
+          faceLandmarker.close();
+          return;
+        }
+
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        if (cancelled) {
+          mediaStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
+          videoRef.current.addEventListener('loadeddata', predictWebcam, { once: true });
+          setStatus('ACTIVE');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const msg = err?.message || 'WEBCAM / VISION FAILED';
+          setStatus('ERROR');
+          onErrorRef.current?.(msg);
+        }
+      }
+    };
+
+    setup();
 
     return () => {
+      cancelled = true;
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
-      if (faceLandmarker) faceLandmarker.close();
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+      }
+      if (faceLandmarker) {
+        try {
+          faceLandmarker.close();
+        } catch {
+          // ignore
+        }
+      }
     };
-  }, [onSmileChange]);
+  }, []);
 
   return (
-    <div style={{ position: 'fixed', bottom: '10px', right: '10px', zIndex: 50, opacity: 0.8 }}>
-      {/* Hidden Video Feed (We analyze it but don't need to see it) */}
-      <video 
-        ref={videoRef} 
-        autoPlay 
-        playsInline 
-        style={{ width: '150px', borderRadius: '10px', border: '2px solid #0f0', transform: 'scaleX(-1)' }} 
-      />
-      {!isReady && <div style={{ color: 'yellow', background: 'black', fontSize: '10px' }}>LOADING VISION...</div>}
+    <div className={`face-tracker-pip ${isSmiling ? 'is-smiling' : 'is-decaying'}`}>
+      <video ref={videoRef} autoPlay playsInline muted className="face-tracker-video" />
+      <div className="face-tracker-status">
+        {status === 'ACTIVE' ? (isSmiling ? 'SMILE DETECTED' : 'SMILE TO SURVIVE!') : status}
+      </div>
     </div>
   );
 };
