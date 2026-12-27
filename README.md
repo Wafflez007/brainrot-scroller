@@ -1,6 +1,6 @@
 # BRAINROT SCROLLER // TERMINAL FEED
 
-An infinite, TikTok-style, retro CRT cyber-rot meme scroller powered by **100% in-browser AI** (`@xenova/transformers` Web Worker) with escalating deep-fry canvas shaders, live IQ decay telemetry, audio/TTS controls, custom photo injection, and a persistent Saved Vault.
+An infinite, TikTok-style, retro CRT cyber-rot meme scroller powered by **100% in-browser AI** (`@xenova/transformers` Web Worker) with escalating deep-fry canvas shaders, live IQ decay telemetry, optional **Smile-to-Survive** webcam tracking (`@mediapipe/tasks-vision`), audio/TTS controls, custom photo injection, and a persistent Saved Vault.
 
 ## Features
 
@@ -8,19 +8,21 @@ An infinite, TikTok-style, retro CRT cyber-rot meme scroller powered by **100% i
   - Preloads `Xenova/vit-gpt2-image-captioning` (vision) and `Xenova/distilgpt2` (text) inside a persistent Web Worker with a live download progress bar on the entry screen.
   - Caches vision descriptions per image so repeated templates skip redundant vision inference.
   - Serves instant procedural brainrot captions immediately while models download (or offline), keeping a 3-meme prefetch buffer ahead of your scroll.
-  - Rotates across multiple meme formats (`POV`, `WHEN`, `NOBODY / ME`, `BRO REALLY`, `ME AT 3AM`).
+  - Rotates across multiple meme formats (`POV`, `WHEN`, `NOBODY / ME`, `BRO REALLY`, `LIVE REACTION`, `ME AT 3AM`).
 - **TikTok/Reels-Style Vertical Snap Feed & Progressive Chaos**
   - Full-viewport vertical scroll-snap feed (`100dvh`) with live **IQ Decay Counter**, **Rot Meter (0–100%)**, and **Rot Tiers** (`NORMIE` → `CHRONICALLY ONLINE` → `TERMINAL ROT` → `LOBOTOMY CORE` → `SINGULARITY`).
   - Manual **Chaos Override** slider (`AUTO` vs `0–100%`) plus a **Safe Mode** toggle (with automatic `prefers-reduced-motion` detection) to disable flashing, rainbow, and shake animations.
+- **Optional Smile-to-Survive Webcam Mode (`CAM`)**
+  - Toggle on webcam face-blendshape tracking (`FaceTracker.jsx` via MediaPipe) from the HUD to activate Brain Integrity survival mode: keep smiling to regenerate integrity or risk triggering the `FATAL EXCEPTION 0xBRAINROT` BSOD screen (with instant reboot).
 - **Baked-In Canvas 2D Distortion Shaders**
   - Real-time distortion effects baked directly into exported PNGs: Deep-Fry contrast/saturation burn, RGB Chromatic Aberration split, JPEG Crust pixelation, CRT scanlines, and `Anton` / `VT323` meme fonts.
   - Automatic `document.fonts.ready` synchronization and CORS-safe local fallback when drawing external images.
 - **Flexible Image Sources**
-  - Smart non-repeating Fisher-Yates shuffle over local memes (`public/memes/1.jpg`–`7.jpg`).
+  - Smart non-repeating Fisher-Yates shuffle over **20 local memes** (`public/memes/1.jpg`–`20.jpg`).
   - **Custom Photo Upload** via the `ADD` button or drag-and-drop onto the feed.
   - Optional **Online Meme Templates (`WEB`)** toggle pulling public templates from Imgflip with automatic offline/CORS fallback.
 - **Audio Mixer & Browser TTS**
-  - Non-repeating sound effect playback (`public/sounds/1.mp3`–`4.mp3`) with persisted mute & volume controls.
+  - Non-repeating sound effect playback over **10 local audio clips** (`public/sounds/1.mp3`–`10.mp3`) with persisted mute & volume controls.
   - Optional **Web Speech TTS** voiceover whose pitch/rate subtly escalates with your Rot Level and cancels cleanly when scrolling.
 - **Interactive Actions, Remix Studio & Saved Vault**
   - Side action rail on every card: **Save to Vault** (`localStorage` persistence with quota guard), **Download PNG**, **Copy Image to Clipboard**, **Reroll** caption & shaders in-place, and **Remix Studio** (`REMIX_STUDIO.EXE`) for live caption/font/shader editing and presets (`CLEAN`, `CRT GLITCH`, `MAX DEEP-FRY`).
@@ -67,17 +69,18 @@ npm run preview   # Preview the production build locally
 brainrot-scroller/
 ├── index.html                  # App entry & Google Fonts (Anton, VT323)
 ├── public/
-│   ├── memes/                  # Local meme images (1.jpg – 7.jpg)
-│   └── sounds/                 # Sound effects (1.mp3 – 4.mp3)
+│   ├── memes/                  # Local meme images (1.jpg – 20.jpg)
+│   └── sounds/                 # Sound effects (1.mp3 – 10.mp3)
 └── src/
-    ├── App.jsx                 # Snap feed shell, worker queue, prefetching & shortcuts
+    ├── App.jsx                 # Snap feed shell, worker queue, prefetching, Smile Survival & shortcuts
     ├── MemeCanvas.jsx          # 600×600 Canvas 2D renderer & distortion shaders
+    ├── FaceTracker.jsx         # Optional MediaPipe webcam smile-tracking survival sensor
     ├── worker.js               # Persistent Web Worker (ViT-GPT2 + DistilGPT2 + vision cache)
     ├── Brainrot.css            # Retro CRT cyber-rot styles & motion-safe animations
     ├── index.css               # Base reset
     ├── components/
     │   ├── EntryScreen.jsx     # Terminal boot screen with live AI preload bar
-    │   ├── HudHeader.jsx       # IQ decay, Rot meter, audio/chaos/source controls
+    │   ├── HudHeader.jsx       # IQ decay, Rot meter, audio/chaos/cam/source controls
     │   ├── MemeCard.jsx        # Full-viewport snap card & side action rail
     │   ├── RemixModal.jsx      # Live caption & shader editor modal
     │   ├── SavedVault.jsx      # Persistent localStorage Vault slide-over drawer
@@ -99,7 +102,8 @@ brainrot-scroller/
 
 - **React 19** + **Vite 7**
 - **`@xenova/transformers`** (in-browser Web Worker ML pipeline)
-- **HTML5 Canvas 2D**, **Web Speech API**, **Clipboard API**, **IntersectionObserver**, and pure modular CSS (zero UI framework bloat)
+- **`@mediapipe/tasks-vision`** (optional webcam smile-tracking survival mode)
+- **HTML5 Canvas 2D**, **Web Speech API**, **Clipboard API**, **IntersectionObserver**, and pure modular CSS
 
 ## Contributing
 

@@ -1,4 +1,4 @@
-const TOTAL_LOCAL_IMAGES = 7;
+const TOTAL_LOCAL_IMAGES = 20;
 
 const LOCAL_IMAGES = Array.from({ length: TOTAL_LOCAL_IMAGES }, (_, idx) => {
   const num = idx + 1;
@@ -6,7 +6,7 @@ const LOCAL_IMAGES = Array.from({ length: TOTAL_LOCAL_IMAGES }, (_, idx) => {
     src: `/memes/${num}.jpg`,
     key: `local:${num}`,
     sourceType: 'local',
-    label: `LOCAL_0${num}.JPG`,
+    label: `LOCAL_${String(num).padStart(2, '0')}.JPG`,
   };
 });
 

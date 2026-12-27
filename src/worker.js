@@ -64,6 +64,18 @@ Caption: BRO REALLY`,
     prefix: 'BRO REALLY',
   },
   {
+    name: 'LIVE',
+    buildPrompt: (desc) => `Image: A shocked cat staring at the camera.
+Caption: LIVE REACTION TO THE MONDAY MORNING EMAIL
+
+Image: A pigeon standing on a keyboard.
+Caption: LIVE REACTION TO DEPLOYING ON FRIDAY NIGHT
+
+Image: ${desc}.
+Caption: LIVE REACTION TO`,
+    prefix: 'LIVE REACTION TO',
+  },
+  {
     name: '3AM',
     buildPrompt: (desc) => `Image: A frog sitting under a streetlight.
 Caption: ME AT 3AM QUESTIONING EVERY LIFE CHOICE
@@ -185,7 +197,7 @@ function cleanGeneratedCaption(rawText, prompt, prefix) {
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Keep length punchy for memes (max ~11 words)
+  // Keep length punchy for memes (max ~10 words)
   const trimmedWords = generatedPart.split(/\s+/).filter(Boolean).slice(0, 10);
   const combined = `${prefix} ${trimmedWords.join(' ')}`.trim().toUpperCase();
 

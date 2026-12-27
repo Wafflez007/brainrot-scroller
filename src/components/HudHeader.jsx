@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import {
   BoltIcon,
+  CameraIcon,
   CpuIcon,
   GlobeIcon,
   ShieldIcon,
@@ -18,6 +19,10 @@ const HudHeader = ({
   manualChaos,
   vaultCount,
   onlineLoading,
+  faceSurvivalOn,
+  health,
+  isSmiling,
+  onToggleFaceSurvival,
   onToggleMute,
   onVolumeChange,
   onToggleTts,
@@ -198,6 +203,19 @@ const HudHeader = ({
             </div>
           )}
         </div>
+
+        {/* Smile-to-Survive Webcam Mode */}
+        <button
+          type="button"
+          className={`hud-icon-btn ${faceSurvivalOn ? (isSmiling ? 'is-active' : 'is-danger') : ''}`}
+          onClick={onToggleFaceSurvival}
+          title="Toggle Smile-to-Survive Webcam Mode (MediaPipe Face Tracking)"
+        >
+          <CameraIcon size={17} />
+          <span className="hud-btn-text">
+            {faceSurvivalOn ? `${Math.round(health)}%` : 'CAM'}
+          </span>
+        </button>
 
         {/* Online Meme Templates Toggle */}
         <button

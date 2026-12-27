@@ -4,6 +4,7 @@ import HudHeader from './components/HudHeader';
 import MemeCard from './components/MemeCard';
 import RemixModal from './components/RemixModal';
 import SavedVault from './components/SavedVault';
+import FaceTracker from './FaceTracker';
 import { ChevronDownIcon, ChevronUpIcon, RefreshIcon } from './components/Icons';
 import { computeRotMetrics, generateEffectsForRot, pickChaosClass } from './utils/rotEngine';
 import { generateWarmupCaption } from './utils/warmupCaptions';
@@ -34,6 +35,12 @@ function App() {
   const [maxSeenIndex, setMaxSeenIndex] = useState(0);
   const [manualChaos, setManualChaos] = useState(null);
   const [onlineLoading, setOnlineLoading] = useState(false);
+
+  // --- OPTIONAL SMILE-TO-SURVIVE MODE (from main's FaceTracker) ---
+  const [faceSurvivalOn, setFaceSurvivalOn] = useState(false);
+  const [isSmiling, setIsSmiling] = useState(false);
+  const [health, setHealth] = useState(100);
+  const [isDead, setIsDead] = useState(false);
 
   // --- WORKER & GENERATION STATE ---
   const [aiState, setAiState] = useState({
@@ -102,6 +109,25 @@ function App() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(null), 2400);
   }, []);
+
+  // --- SMILE-TO-SURVIVE LOOP (runs only when user toggles CAM on) ---
+  useEffect(() => {
+    if (!hasStarted || !faceSurvivalOn || isDead || memes.length === 0) return undefined;
+
+    const decayInterval = setInterval(() => {
+      setHealth((prev) => {
+        const delta = isSmiling ? 0.35 : -0.32;
+        const next = Math.min(100, Math.max(0, prev + delta));
+        if (next <= 0) {
+          setIsDead(true);
+          stopAllAudio();
+        }
+        return next;
+      });
+    }, 50);
+
+    return () => clearInterval(decayInterval);
+  }, [hasStarted, faceSurvivalOn, isSmiling, isDead, memes.length]);
 
   // --- SINGLE PERSISTENT WORKER LIFECYCLE ---
   useEffect(() => {
@@ -266,9 +292,9 @@ function App() {
   }, [createMeme]);
 
   useEffect(() => {
-    if (!hasStarted) return;
+    if (!hasStarted || isDead) return;
     ensurePrefetchBuffer();
-  }, [hasStarted, activeIndex, memes.length, ensurePrefetchBuffer]);
+  }, [hasStarted, isDead, activeIndex, memes.length, ensurePrefetchBuffer]);
 
   // --- SNAP FEED ACTIVE SLIDE OBSERVER ---
   useEffect(() => {
@@ -298,7 +324,7 @@ function App() {
 
   // --- AUDIO & TTS ON ACTIVE SLIDE CHANGE ---
   useEffect(() => {
-    if (!hasStarted) return;
+    if (!hasStarted || isDead) return;
     const currentMeme = memes[activeIndex];
     if (!currentMeme) return;
 
@@ -312,7 +338,7 @@ function App() {
         rotLevel: currentMeme.rotLevel,
       });
     }
-  }, [hasStarted, activeIndex, memes]);
+  }, [hasStarted, isDead, activeIndex, memes]);
 
   // --- SCROLL NAVIGATION ---
   const scrollToIndex = useCallback((targetIndex) => {
@@ -494,7 +520,33 @@ function App() {
     [createMeme, scrollToIndex, showToast]
   );
 
-  // --- PREF TOGGLES ---
+  // --- PREF & SURVIVAL TOGGLES ---
+  const handleToggleFaceSurvival = useCallback(() => {
+    setFaceSurvivalOn((prev) => {
+      const next = !prev;
+      if (next) {
+        setHealth(100);
+        setIsDead(false);
+        setIsSmiling(false);
+        showToast('SMILE SURVIVAL ON — SMILE TO KEEP INTEGRITY!');
+      } else {
+        setIsSmiling(false);
+        setHealth(100);
+        setIsDead(false);
+        showToast('SMILE SURVIVAL OFF');
+      }
+      return next;
+    });
+  }, [showToast]);
+
+  const handleFaceError = useCallback(
+    (msg) => {
+      setFaceSurvivalOn(false);
+      showToast(`WEBCAM DISABLED (${msg.slice(0, 32).toUpperCase()})`);
+    },
+    [showToast]
+  );
+
   const handleToggleMute = useCallback(() => {
     setPrefs((prev) => {
       const muted = !prev.muted;
@@ -568,7 +620,7 @@ function App() {
 
   // --- KEYBOARD NAVIGATION ---
   useEffect(() => {
-    if (!hasStarted) return undefined;
+    if (!hasStarted || isDead) return undefined;
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -608,6 +660,7 @@ function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     hasStarted,
+    isDead,
     remixTarget,
     vaultOpen,
     scrollToIndex,
@@ -638,7 +691,52 @@ function App() {
   };
 
   // ==========================================
-  // VIEW 1: ENTRY SCREEN
+  // VIEW 1: BLUE SCREEN OF DEATH (SMILE SURVIVAL)
+  // ==========================================
+  if (isDead) {
+    return (
+      <div className="bsod-screen" role="alertdialog" aria-label="Brainrot Fatal Exception">
+        <div className="bsod-box">
+          <h1 className="bsod-badge">FATAL EXCEPTION 0xBRAINROT</h1>
+          <p>
+            A fatal exception has occurred at address 0x00000000. Your Brain Integrity dropped to 0%
+            during Smile-to-Survive mode.
+          </p>
+          <ul>
+            <li>User failed to maintain Positive Facial Velocity.</li>
+            <li>Memes scrolled before cortex failure: {maxSeenIndex + 1}</li>
+            <li>Final IQ telemetry: {metrics.iq} ({metrics.tier.label})</li>
+          </ul>
+          <div className="bsod-actions">
+            <button
+              type="button"
+              className="bsod-btn"
+              onClick={() => {
+                setHealth(100);
+                setIsDead(false);
+              }}
+            >
+              [ REBOOT SURVIVAL MODE ]
+            </button>
+            <button
+              type="button"
+              className="bsod-btn is-ghost"
+              onClick={() => {
+                setFaceSurvivalOn(false);
+                setHealth(100);
+                setIsDead(false);
+              }}
+            >
+              [ RETURN WITHOUT WEBCAM ]
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================
+  // VIEW 2: ENTRY SCREEN
   // ==========================================
   if (!hasStarted) {
     return (
@@ -652,9 +750,10 @@ function App() {
   }
 
   // ==========================================
-  // VIEW 2: MAIN SNAP FEED
+  // VIEW 3: MAIN SNAP FEED
   // ==========================================
   const savedIdSet = new Set(vaultItems.map((v) => v.id));
+  const survivalRedOpacity = faceSurvivalOn ? Math.max(0, (100 - health) / 100) * 0.45 : 0;
 
   return (
     <div
@@ -676,6 +775,29 @@ function App() {
         }}
       />
 
+      {/* Optional Smile-to-Survive Webcam Tracker & Integrity Rail */}
+      {faceSurvivalOn && (
+        <>
+          <FaceTracker
+            onSmileChange={setIsSmiling}
+            onError={handleFaceError}
+            isSmiling={isSmiling}
+          />
+          {!prefs.safeMode && survivalRedOpacity > 0 && (
+            <div className="survival-danger-tint" style={{ opacity: survivalRedOpacity }} />
+          )}
+          <div className="survival-health-rail" title={`Brain Integrity: ${Math.round(health)}%`}>
+            <div
+              className="survival-health-fill"
+              style={{
+                height: `${health}%`,
+                backgroundColor: isSmiling ? '#39ff14' : health < 35 ? '#ff2a55' : '#ffb000',
+              }}
+            />
+          </div>
+        </>
+      )}
+
       {/* Sticky Terminal HUD */}
       <HudHeader
         metrics={metrics}
@@ -684,6 +806,10 @@ function App() {
         manualChaos={manualChaos}
         vaultCount={vaultItems.length}
         onlineLoading={onlineLoading}
+        faceSurvivalOn={faceSurvivalOn}
+        health={health}
+        isSmiling={isSmiling}
+        onToggleFaceSurvival={handleToggleFaceSurvival}
         onToggleMute={handleToggleMute}
         onVolumeChange={handleVolumeChange}
         onToggleTts={handleToggleTts}

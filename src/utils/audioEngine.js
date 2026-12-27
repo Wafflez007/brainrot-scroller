@@ -1,4 +1,4 @@
-const TOTAL_SOUNDS = 4;
+const TOTAL_SOUNDS = 10;
 const SOUND_URLS = Array.from({ length: TOTAL_SOUNDS }, (_, i) => `/sounds/${i + 1}.mp3`);
 
 let soundDeck = [];
